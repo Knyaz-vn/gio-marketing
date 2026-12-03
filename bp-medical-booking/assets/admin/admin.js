@@ -539,6 +539,14 @@
         h('h2', { text: 'Сповіщення і безпека' }),
         h('table', { class: 'form-table' }, [h('tbody', null, [
           row('Telegram chat_id', txt('telegram_chat_id'), 'Кілька через кому. Бот має бути доданий у чат.'),
+          row('Telegram: хто може натискати кнопки', txt('telegram_admin_ids'), 'User ID через кому. Порожньо = будь-який учасник чату. Кнопки «Підтвердити» / «Скасувати» працюють так само, як в адмінці (зокрема SMS пацієнту).'),
+          row('Тест Telegram', (function () {
+            var b = h('button', { type: 'button', class: 'button', onclick: function () {
+              b.disabled = true;
+              api('POST', '/telegram-test', {}).then(function (r) { b.disabled = false; notice(r.message, 'success'); }, function (e) { b.disabled = false; notice(e.message, 'error'); });
+            } }, ['Надіслати тест і підключити кнопки']);
+            return b;
+          })(), 'Спершу збережіть налаштування.'),
           row('Email адміністраторів', txt('notify_emails', 'large-text'), 'Через кому'),
           row('Заявок з IP на годину', num('rate_limit_per_hour')),
           row('Turnstile site key', txt('turnstile_site_key')),
@@ -583,7 +591,7 @@
         e.preventDefault();
         var out = { settings: {} };
         ['slot_step_min', 'min_lead_minutes', 'booking_horizon_days', 'hold_minutes', 'rate_limit_per_hour', 'retention_days'].forEach(function (k) { out.settings[k] = +f[k].value; });
-        ['calendar_mode', 'match_mode', 'online_color_id', 'cancel_mode', 'telegram_chat_id', 'turnstile_site_key', 'privacy_url', 'callback_phone', 'intercept_popup_id', 'ads_conversion_name', 'sms_sender', 'sms_confirm_template', 'booking_page_slug', 'button_mode', 'gtm_id', 'logo_url'].forEach(function (k) { out.settings[k] = f[k].value; });
+        ['calendar_mode', 'match_mode', 'online_color_id', 'cancel_mode', 'telegram_chat_id', 'telegram_admin_ids', 'turnstile_site_key', 'privacy_url', 'callback_phone', 'intercept_popup_id', 'ads_conversion_name', 'sms_sender', 'sms_confirm_template', 'booking_page_slug', 'button_mode', 'gtm_id', 'logo_url'].forEach(function (k) { out.settings[k] = f[k].value; });
         ['notify_emails', 'holidays', 'cors_origins'].forEach(function (k) { out.settings[k] = f[k].value; });
         ['test_mode', 'booking_page_enabled', 'load_globally', 'store_phone_hash', 'sms_enabled'].forEach(function (k) { out.settings[k] = f[k].checked; });
         out.settings.calendars = Array.prototype.map.call(calBody.children, function (tr) {

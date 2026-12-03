@@ -73,6 +73,7 @@ final class Jobs
         $p = Plugin::instance();
         $p->holdRepository()->purgeExpired(time());
         $p->ensureWatch();
+        $p->ensureTelegramWebhook();
     }
 
     public static function daily(): void

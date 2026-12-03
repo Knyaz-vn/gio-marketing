@@ -52,6 +52,7 @@ final class PublicController
         register_rest_route($ns, '/callback', $widget + ['methods' => 'POST', 'callback' => [$this, 'callback']]);
         register_rest_route($ns, '/ics/(?P<lead>BP-[0-9A-Z]{8})', $public + ['methods' => 'GET', 'callback' => [$this, 'ics']]);
         register_rest_route($ns, '/calendar/webhook', $public + ['methods' => 'POST', 'callback' => [$this, 'webhook']]);
+        register_rest_route($ns, '/telegram/webhook', $public + ['methods' => 'POST', 'callback' => [$this, 'telegramWebhook']]);
     }
 
     // --- Довідники ----------------------------------------------------------------------
@@ -433,6 +434,18 @@ final class PublicController
             spawn_cron();
         }
         return new WP_REST_Response(null, 200);
+    }
+
+    /** Натискання кнопок «Підтвердити / Скасувати» в Telegram. Перевіряється секрет, виданий при setWebhook. */
+    public function telegramWebhook(WP_REST_Request $r): WP_REST_Response
+    {
+        $bot = $this->p->telegramBot();
+        $secret = (string) $r->get_header('x_telegram_bot_api_secret_token');
+        if ($bot === null || $secret === '' || !hash_equals($this->p->telegramWebhookSecret(), $secret)) {
+            return new WP_REST_Response(null, 403);
+        }
+        $bot->handle((array) $r->get_json_params());
+        return new WP_REST_Response(['ok' => true], 200);
     }
 
     // --- Допоміжне ---------------------------------------------------------------------------

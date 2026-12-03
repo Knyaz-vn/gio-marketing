@@ -29,6 +29,7 @@ final class Config
         'online_color_id' => '9',          // Google Calendar colorId для онлайн-записів
         'cancel_mode' => 'mark',           // mark (СКАСОВАНО + transparent) | delete
         'telegram_chat_id' => '',
+        'telegram_admin_ids' => '',        // user id через кому, кому дозволені кнопки в Telegram ('' = усім учасникам чату)
         'notify_emails' => [],
         'retention_days' => 365,
         'rate_limit_per_hour' => 5,

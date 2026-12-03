@@ -266,7 +266,7 @@ final class Plugin
         return $this->lazy('notifier', function () {
             $channels = [];
             $token = Secrets::get('BPMB_TELEGRAM_BOT_TOKEN');
-            $chats = array_filter(array_map('trim', explode(',', (string) $this->config()->get('telegram_chat_id'))));
+            $chats = $this->telegramChats();
             if ($token !== null && $chats) {
                 $channels[] = new TelegramNotifier($token, $chats, new WpHttpTransport());
             }
@@ -276,6 +276,70 @@ final class Plugin
             }
             return new CompositeNotifier($channels, $this->logger());
         });
+    }
+
+    /** @return string[] */
+    private function telegramChats(): array
+    {
+        return array_values(array_filter(array_map('trim', explode(',', (string) $this->config()->get('telegram_chat_id')))));
+    }
+
+    /** Кнопки «Підтвердити / Скасувати» в Telegram; null, якщо бот не налаштований. */
+    public function telegramBot(): ?\BPMedical\Booking\Notify\TelegramBot
+    {
+        $token = Secrets::get('BPMB_TELEGRAM_BOT_TOKEN');
+        $chats = $this->telegramChats();
+        if ($token === null || !$chats) {
+            return null;
+        }
+        $admins = array_values(array_filter(array_map('trim', explode(',', (string) $this->config()->get('telegram_admin_ids')))));
+        return new \BPMedical\Booking\Notify\TelegramBot(
+            $token,
+            $chats,
+            $admins,
+            new WpHttpTransport(),
+            $this->logger(),
+            fn(string $lead) => $this->bookingRepository()->findByLead($lead),
+            fn(int $id, string $status) => $this->bookingService()->changeStatus($id, $status),
+            fn(array $b) => $this->bookingService()->notifyPayload($b),
+            static fn() => time()
+        );
+    }
+
+    public function telegramWebhookSecret(): string
+    {
+        return \BPMedical\Booking\Notify\TelegramBot::webhookSecret((string) Secrets::get('BPMB_TELEGRAM_BOT_TOKEN'), wp_salt('auth'));
+    }
+
+    public function telegramWebhookUrl(): string
+    {
+        return rest_url(self::REST_NS . '/telegram/webhook');
+    }
+
+    /**
+     * Реєструє webhook бота, якщо він ще не зареєстрований з поточними URL/секретом (або примусово).
+     *
+     * @return array{ok: bool, message: string}
+     */
+    public function ensureTelegramWebhook(bool $force = false): array
+    {
+        $bot = $this->telegramBot();
+        if ($bot === null) {
+            return ['ok' => false, 'message' => 'Telegram не налаштовано: потрібні BPMB_TELEGRAM_BOT_TOKEN і chat_id'];
+        }
+        $url = $this->telegramWebhookUrl();
+        $secret = $this->telegramWebhookSecret();
+        $sig = hash('sha256', $url . '|' . $secret);
+        if (!$force && get_option('bpmb_tg_webhook') === $sig) {
+            return ['ok' => true, 'message' => 'Кнопки вже підключені'];
+        }
+        $res = $bot->setWebhook($url, $secret);
+        if (!empty($res['ok'])) {
+            update_option('bpmb_tg_webhook', $sig, false);
+            return ['ok' => true, 'message' => 'Кнопки в Telegram підключено'];
+        }
+        delete_option('bpmb_tg_webhook');
+        return ['ok' => false, 'message' => 'Telegram: ' . (string) ($res['description'] ?? 'помилка')];
     }
 
     public function watchManager(): WatchManager

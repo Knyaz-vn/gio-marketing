@@ -45,6 +45,7 @@ final class AdminController
         ]);
         register_rest_route($ns, '/doctors/(?P<id>[a-z0-9-]+)', ['methods' => 'DELETE', 'callback' => [$this, 'deleteDoctor'], 'permission_callback' => $admin]);
         register_rest_route($ns, '/sms-test', ['methods' => 'POST', 'callback' => [$this, 'smsTest'], 'permission_callback' => $admin]);
+        register_rest_route($ns, '/telegram-test', ['methods' => 'POST', 'callback' => [$this, 'telegramTest'], 'permission_callback' => $admin]);
         register_rest_route($ns, '/settings', [
             ['methods' => 'GET', 'callback' => [$this, 'settings'], 'permission_callback' => $admin],
             ['methods' => 'POST', 'callback' => [$this, 'saveSettings'], 'permission_callback' => $admin],
@@ -386,6 +387,25 @@ final class AdminController
         return new WP_REST_Response(['message' => 'Надіслано' . ($id !== '' ? ' (#' . $id . ')' : ''), 'text' => $text, 'length' => mb_strlen($text)]);
     }
 
+    /** Тестове повідомлення в усі чати + (пере)реєстрація webhook для кнопок. */
+    public function telegramTest(): WP_REST_Response
+    {
+        $hook = $this->p->ensureTelegramWebhook(true);
+        if ($this->p->telegramBot() === null) {
+            return new WP_REST_Response(['message' => $hook['message']], 422);
+        }
+        try {
+            $this->p->notifier()->send([
+                'type' => 'test',
+                'title' => 'BP Medical: тест сповіщень',
+                'lines' => ['Бот підключено. Нові онлайн-заявки приходитимуть сюди з кнопками «Підтвердити» і «Скасувати».'],
+            ]);
+        } catch (\Throwable $e) {
+            return new WP_REST_Response(['message' => $e->getMessage()], 502);
+        }
+        return new WP_REST_Response(['message' => 'Тестове повідомлення надіслано. ' . $hook['message']], $hook['ok'] ? 200 : 502);
+    }
+
     public function saveSettings(WP_REST_Request $r): WP_REST_Response
     {
         $in = (array) $r->get_json_params();
@@ -429,6 +449,10 @@ final class AdminController
             return new WP_REST_Response(['message' => 'Не збережено', 'errors' => $errors], 422);
         }
         $this->p->reclassify();
+        $this->p->reset();
+        if ($this->p->telegramBot() !== null) {
+            $this->p->ensureTelegramWebhook();
+        }
         return $this->settings();
     }
 }

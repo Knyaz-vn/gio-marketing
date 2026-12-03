@@ -375,8 +375,14 @@ final class BookingService
             !empty($b['wbraid']) ? 'wbraid' : null,
             !empty($b['fbclid']) ? 'fbclid' : null,
         ]);
+        $status = (string) ($b['status'] ?? BookingStatus::PENDING);
+        $statusLine = $status === BookingStatus::PENDING
+            ? 'Статус: не підтверджено, зателефонуйте пацієнту'
+            : 'Статус: ' . (BookingStatus::LABELS[$status] ?? $status);
         return [
             'type' => 'booking',
+            'lead_id' => (string) $b['lead_id'],
+            'status' => $status,
             'title' => 'Нова онлайн-заявка ' . $b['lead_id'],
             'lines' => array_values(array_filter([
                 'Лікар: ' . ($doctor['full_name'] ?? $b['doctor_id']),
@@ -391,7 +397,8 @@ final class BookingService
                 'Джерело: ' . ($source ? implode(' / ', $source) : ($b['referrer'] ?? 'прямий / невідомо')) . ($clickIds ? ' [' . implode(', ', $clickIds) . ']' : ''),
                 !empty($b['landing_page']) ? 'Сторінка входу: ' . $b['landing_page'] : null,
                 !empty($b['sync_error']) ? '⚠️ ' . $b['sync_error'] : null,
-                'Статус: не підтверджено, зателефонуйте пацієнту',
+                $statusLine,
+                !empty($b['sms_status']) ? 'SMS: ' . $b['sms_status'] : null,
             ])),
         ];
     }
