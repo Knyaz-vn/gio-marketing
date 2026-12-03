@@ -431,7 +431,16 @@ final class AdminController
             [$clean, $errs] = Config::sanitize($s);
             $errors = array_merge($errors, $errs);
             if (!$errs) {
-                Options::set(Options::SETTINGS, array_replace(Options::get(Options::SETTINGS), $clean));
+                $before = Options::get(Options::SETTINGS);
+                Options::set(Options::SETTINGS, array_replace($before, $clean));
+                // Ці налаштування змінюють HTML сторінок (кнопки, віджет), тож кеш сторінок треба скинути,
+                // інакше відвідувачі бачитимуть стару версію (наприклад, без кнопки після вимкнення тестового режиму).
+                foreach (['test_mode', 'booking_page_enabled', 'booking_page_slug', 'button_mode', 'load_globally', 'intercept_popup_id', 'gtm_id', 'logo_url'] as $k) {
+                    if (array_key_exists($k, $clean) && ($before[$k] ?? null) !== $clean[$k]) {
+                        $purged = $this->p->purgePageCache();
+                        break;
+                    }
+                }
             }
         }
         foreach (['specialties' => Options::SPECIALTIES, 'services' => Options::SERVICES, 'locations' => Options::LOCATIONS] as $key => $opt) {
@@ -453,6 +462,12 @@ final class AdminController
         if ($this->p->telegramBot() !== null) {
             $this->p->ensureTelegramWebhook();
         }
-        return $this->settings();
+        $res = $this->settings();
+        if (!empty($purged)) {
+            $data = $res->get_data();
+            $data['purged'] = $purged;
+            $res->set_data($data);
+        }
+        return $res;
     }
 }

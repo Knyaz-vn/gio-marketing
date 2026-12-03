@@ -1284,17 +1284,23 @@
 
     var tabs = h('div', { class: 'bpl-tabs', role: 'group', 'aria-label': 'Дні прийому' });
     tabs.appendChild(h('button', { type: 'button', class: 'bpl-arrow', 'aria-label': 'Попередні дні', disabled: ui.offset <= 0 ? true : null, onclick: function () { ui.offset = Math.max(0, ui.offset - 1); self.rerenderCard(d, el); } }, ['‹']));
+    var work = sd.work_days || null; // null: стара відповідь API без графіка, вважаємо робочими всі дні
     shown.forEach(function (date) {
       var n = 0;
       var byLoc = days[date] || {};
       for (var l in byLoc) n += byLoc[l].length;
       var label = WD_SHORT[weekdayIdx(date)].toLowerCase() + ' ' + date.slice(8, 10) + '.' + date.slice(5, 7);
+      // Три стани: є вільний час (акцент), лікар працює, але все зайнято, лікар не приймає.
+      var off = !n && work && work.indexOf(date) < 0;
+      var note = n ? n + ' ' + plural(n, 'вільний', 'вільні', 'вільних') : (off ? 'не приймає' : 'зайнято');
+      var tip = n ? null : (off ? 'Лікар не приймає в цей день' : 'Увесь час уже зайнятий');
       tabs.appendChild(h('button', {
-        type: 'button', class: 'bpl-tab' + (date === ui.day ? ' bpl-tab-on' : '') + (n ? '' : ' bpl-tab-off'),
-        disabled: n ? null : true, 'aria-pressed': date === ui.day ? 'true' : 'false',
-        'aria-label': humanDateLong(date) + (n ? ', ' + n + ' ' + plural(n, 'вільний час', 'вільні часи', 'вільних часів') : ', немає вільного часу'),
-        onclick: function () { self.touch(d); ui.day = date; ui.more = false; self.rerenderCard(d, el); }
-      }, [label]));
+        type: 'button',
+        class: 'bpl-tab' + (date === ui.day ? ' bpl-tab-on' : '') + (n ? ' bpl-tab-free' : off ? ' bpl-tab-off bpl-tab-nowork' : ' bpl-tab-off bpl-tab-full'),
+        'aria-disabled': n ? null : 'true', title: tip, 'aria-pressed': date === ui.day ? 'true' : 'false',
+        'aria-label': humanDateLong(date) + (n ? ', ' + n + ' ' + plural(n, 'вільний час', 'вільні часи', 'вільних часів') : ', ' + tip.toLowerCase()),
+        onclick: function () { if (!n) return; self.touch(d); ui.day = date; ui.more = false; self.rerenderCard(d, el); }
+      }, [h('span', { class: 'bpl-tab-d' }, [label]), h('span', { class: 'bpl-tab-n' }, [note])]));
     });
     tabs.appendChild(h('button', { type: 'button', class: 'bpl-arrow', 'aria-label': 'Наступні дні', disabled: ui.offset + perView >= dates.length ? true : null, onclick: function () { ui.offset = Math.min(dates.length - perView, ui.offset + 1); self.rerenderCard(d, el); } }, ['›']));
     side.appendChild(tabs);

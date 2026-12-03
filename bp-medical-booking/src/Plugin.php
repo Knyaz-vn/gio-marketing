@@ -342,6 +342,47 @@ final class Plugin
         return ['ok' => false, 'message' => 'Telegram: ' . (string) ($res['description'] ?? 'помилка')];
     }
 
+    /**
+     * Очищує кеш сторінок популярних плагінів кешування (W3 Total Cache, LiteSpeed, WP Rocket,
+     * WP Super Cache, WP Fastest Cache) та Elementor. Потрібно, коли змінюється HTML сторінок:
+     * вмикається/вимикається тестовий режим, змінюються кнопки чи сторінка запису.
+     *
+     * @return string[] які кеші очищено
+     */
+    public function purgePageCache(): array
+    {
+        $done = [];
+        try {
+            if (function_exists('w3tc_flush_all')) {
+                w3tc_flush_all();
+                $done[] = 'W3 Total Cache';
+            }
+            if (has_action('litespeed_purge_all')) {
+                do_action('litespeed_purge_all');
+                $done[] = 'LiteSpeed Cache';
+            }
+            if (function_exists('rocket_clean_domain')) {
+                rocket_clean_domain();
+                $done[] = 'WP Rocket';
+            }
+            if (function_exists('wp_cache_clear_cache')) {
+                wp_cache_clear_cache();
+                $done[] = 'WP Super Cache';
+            }
+            if (isset($GLOBALS['wp_fastest_cache']) && method_exists($GLOBALS['wp_fastest_cache'], 'deleteCache')) {
+                $GLOBALS['wp_fastest_cache']->deleteCache(true);
+                $done[] = 'WP Fastest Cache';
+            }
+            if (class_exists('Elementor\\Plugin') && isset(\Elementor\Plugin::$instance->files_manager)) {
+                \Elementor\Plugin::$instance->files_manager->clear_cache();
+                $done[] = 'Elementor';
+            }
+        } catch (\Throwable $e) {
+            $this->logger()->error('page cache purge failed', ['error' => $e->getMessage()]);
+        }
+        return $done;
+    }
+
     public function watchManager(): WatchManager
     {
         return $this->lazy('watch', fn() => new WatchManager(

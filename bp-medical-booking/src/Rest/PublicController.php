@@ -10,6 +10,7 @@ use BPMedical\Booking\Core\Ics;
 use BPMedical\Booking\Core\Ids;
 use BPMedical\Booking\Core\Phone;
 use BPMedical\Booking\Core\Slot;
+use BPMedical\Booking\Core\ScheduleResolver;
 use BPMedical\Booking\Core\Tz;
 use BPMedical\Booking\Cron\Jobs;
 use BPMedical\Booking\Options;
@@ -141,6 +142,7 @@ final class PublicController
             $gen = $this->p->availability()->generator();
             $today = $gen->today();
             $last = $gen->lastBookableDate();
+            $resolver = new ScheduleResolver($this->p->config());
             $doctors = [];
             foreach ($ids as $id) {
                 $d = $c->doctor($id);
@@ -159,7 +161,14 @@ final class PublicController
                         $days[$date][$s->locationId][] = Tz::time($s->start);
                     }
                 }
-                $doctors[$id] = ['service_id' => $sid, 'duration_min' => $dur, 'days' => (object) $days];
+                // Дні, коли лікар працює за графіком (щоб відрізнити «не приймає» від «усе зайнято»).
+                $work = [];
+                for ($date = $today; $date <= $last; $date = Tz::addDays($date, 1)) {
+                    if ($resolver->workingIntervals($d, $date)) {
+                        $work[] = $date;
+                    }
+                }
+                $doctors[$id] = ['service_id' => $sid, 'duration_min' => $dur, 'days' => (object) $days, 'work_days' => $work];
             }
             $closed = [];
             for ($wd = 1; $wd <= 7; $wd++) {

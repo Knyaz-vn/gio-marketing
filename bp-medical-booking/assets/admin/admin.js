@@ -607,7 +607,7 @@
           ['specialties', 'services', 'locations'].forEach(function (k) { out[k] = JSON.parse(f[k].value); });
         } catch (err) { notice('Некоректний JSON у довідниках: ' + err.message, 'error'); return; }
         save.disabled = true;
-        api('POST', '/settings', out).then(function () { save.disabled = false; catalogCache = null; notice('Налаштування збережено'); }, function (err) { save.disabled = false; notice(err.message, 'error'); });
+        api('POST', '/settings', out).then(function (r) { save.disabled = false; catalogCache = null; notice('Налаштування збережено' + (r && r.purged && r.purged.length ? '. Кеш сторінок очищено: ' + r.purged.join(', ') : '')); }, function (err) { save.disabled = false; notice(err.message, 'error'); });
       });
       p.appendChild(form);
     }, fail(p));

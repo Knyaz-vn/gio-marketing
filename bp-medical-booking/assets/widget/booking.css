@@ -152,10 +152,17 @@ textarea.bpb-input { min-height: 72px; resize: vertical; }
 .bpl-svc-text { margin-top: 4px; font-size: .85rem; color: var(--bpb-muted); }
 .bpl-side { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 .bpl-tabs { display: flex; align-items: stretch; gap: 4px; border-bottom: 1px solid var(--bpb-line); }
-.bpl-tab { flex: 1 1 0; min-width: 0; padding: 10px 2px 8px; border: 0; border-bottom: 3px solid transparent; background: none; font-size: .88rem; font-weight: 600; white-space: nowrap; color: var(--bpb-text); }
-.bpl-tab:hover { color: var(--bpb-accent); }
-.bpl-tab-on { border-bottom-color: var(--bpb-accent); color: var(--bpb-accent); }
-.bpl-tab-off, .bpl-tab-off:hover { color: var(--bpb-off-text); font-weight: 400; cursor: default; }
+.bpl-tab { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 2px; margin: 4px 0 0; padding: 7px 2px 6px; border: 0; border-bottom: 3px solid transparent; border-radius: 8px 8px 0 0; background: none; font-size: .88rem; font-weight: 700; white-space: nowrap; color: var(--bpb-heading, #292C30); cursor: pointer; }
+.bpl-tab-d { line-height: 1.2; }
+.bpl-tab-n { font-size: .72rem; font-weight: 600; line-height: 1.2; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.bpl-tab-free { background: rgba(209, 0, 0, .06); }
+.bpl-tab-free .bpl-tab-n { color: var(--bpb-accent); }
+.bpl-tab-free:hover { background: rgba(209, 0, 0, .12); color: var(--bpb-accent); }
+.bpl-tab-on, .bpl-tab-on:hover { border-bottom-color: var(--bpb-accent); background: rgba(209, 0, 0, .12); color: var(--bpb-accent); }
+.bpl-tab-off, .bpl-tab-off:hover { background: none; color: var(--bpb-off-text); font-weight: 400; cursor: not-allowed; }
+.bpl-tab-off .bpl-tab-n { font-weight: 400; }
+.bpl-tab-nowork, .bpl-tab-nowork:hover { opacity: .55; }
+.bpl-tab-nowork .bpl-tab-d { text-decoration: line-through; }
 .bpl-arrow { flex: 0 0 32px; border: 0; background: none; font-size: 1.5rem; line-height: 1; color: var(--bpb-text); }
 .bpl-arrow:disabled { opacity: .25; cursor: default; }
 .bpl-loc { font-size: .85rem; color: var(--bpb-muted); }
