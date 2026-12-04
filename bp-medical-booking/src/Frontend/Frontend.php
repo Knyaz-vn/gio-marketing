@@ -36,6 +36,116 @@ final class Frontend
             return $vars;
         });
         add_action('template_redirect', [$this, 'maybeRenderPage'], 0);
+        // Автоматична кнопка «Записатись онлайн» над формами Contact Form 7 у контенті сторінок і статей.
+        add_filter('do_shortcode_tag', [$this, 'autoCtaForShortcode'], 10, 2);
+        add_filter('elementor/widget/render_content', [$this, 'autoCtaForElementorWidget'], 10, 2);
+    }
+
+    /** Чи вже є на сторінці кнопка/віджет запису (ручний шорткод) або автоматична кнопка. */
+    private bool $ctaShown = false;
+
+    /** @param mixed $output */
+    public function autoCtaForShortcode($output, string $tag)
+    {
+        if (!in_array($tag, ['contact-form-7', 'contact-form'], true) || !is_string($output) || !$this->autoCtaAllowed()) {
+            return $output;
+        }
+        return $this->autoCta() . $output;
+    }
+
+    /**
+     * Запасний шлях для Elementor-віджетів CF7, які виводять форму без шорткоду.
+     *
+     * @param mixed $content
+     * @param mixed $widget
+     */
+    public function autoCtaForElementorWidget($content, $widget)
+    {
+        if (!is_string($content) || strpos($content, 'wpcf7') === false || strpos($content, 'bpb-auto-cta') !== false
+            || !is_object($widget) || !method_exists($widget, 'get_name') || stripos((string) $widget->get_name(), 'form') === false
+            || !$this->autoCtaAllowed()) {
+            return $content;
+        }
+        return $this->autoCta() . $content;
+    }
+
+    /**
+     * Кнопка додається один раз на сторінку, лише в основному контенті сторінки/статті:
+     * не в попапах (Popup Maker, JetPopup, збережені секції), не в шапці/футері, не в редакторі Elementor,
+     * і не там, де вже стоїть ручний шорткод [bp_booking].
+     */
+    private function autoCtaAllowed(): bool
+    {
+        if ($this->ctaShown || !$this->p->config()->get('auto_cta_forms') || !$this->p->widgetVisible()
+            || is_admin() || wp_doing_ajax() || (defined('REST_REQUEST') && REST_REQUEST) || is_feed()
+            || !(is_singular() || is_front_page())) {
+            return false;
+        }
+        if (class_exists('Elementor\\Plugin')) {
+            $el = \Elementor\Plugin::$instance;
+            if ((isset($el->editor) && $el->editor->is_edit_mode()) || (isset($el->preview) && $el->preview->is_preview_mode())) {
+                return false;
+            }
+            $doc = isset($el->documents) ? $el->documents->get_current() : null;
+            if ($doc) {
+                $type = (string) $doc->get_name();
+                if (!in_array($type, ['wp-page', 'wp-post', 'page', 'post'], true) && strpos($type, 'single') === false) {
+                    return false; // попап, секція, шапка, футер, listing
+                }
+            } elseif (!in_the_loop()) {
+                return false; // форма поза основним контентом (наприклад, попап у футері)
+            }
+        } elseif (!in_the_loop()) {
+            return false;
+        }
+        $id = (int) get_queried_object_id();
+        if ($id > 0) {
+            $raw = (string) get_post_field('post_content', $id) . (string) get_post_meta($id, '_elementor_data', true);
+            if (strpos($raw, 'bp_booking') !== false || strpos($raw, 'bp\/booking') !== false || strpos($raw, 'wp:bp/booking') !== false) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private function autoCta(): string
+    {
+        $this->ctaShown = true;
+        $atts = ['mode' => 'button', 'entry' => 'form_auto', 'label' => (string) ($this->p->config()->get('auto_cta_label') ?: 'Записатись онлайн')];
+        $atts['doctor'] = $this->doctorForCurrentPage();
+        if ($atts['doctor'] === '') {
+            $atts['specialty'] = $this->specialtyForCurrentPage();
+            if ($atts['specialty'] === '') {
+                $atts['specialty'] = $this->specialtyFromTitle();
+            }
+        }
+        $btn = $this->shortcode($atts);
+        return $btn === '' ? '' : '<div class="bpb-auto-cta" style="text-align:center;margin:0 0 18px">' . $btn . '</div>';
+    }
+
+    /** Розділ за заголовком статті/сторінки (з переходом до батьківського, якщо в розділі немає онлайн-запису). */
+    private function specialtyFromTitle(): string
+    {
+        $id = (int) get_queried_object_id();
+        if ($id <= 0 || is_front_page()) {
+            return '';
+        }
+        $c = $this->p->catalog();
+        $sid = \BPMedical\Booking\Core\TopicMatcher::specialtyFor((string) get_the_title($id), $c->specialties());
+        if ($sid === '') {
+            return '';
+        }
+        $s = $c->findSpecialty($sid);
+        if ($s === null) {
+            return '';
+        }
+        if (!$c->bookableDoctorsForSpecialty((string) $s['id']) && !empty($s['parent_id'])) {
+            $parent = $c->findSpecialty((string) $s['parent_id']);
+            if ($parent && $c->bookableDoctorsForSpecialty((string) $parent['id'])) {
+                $s = $parent;
+            }
+        }
+        return $c->bookableDoctorsForSpecialty((string) $s['id']) ? (string) ($s['slug'] ?? $s['id']) : '';
     }
 
     /** Правило /zapys/ → окрема сторінка запису. Правила перебудовуються, лише коли змінився slug. */
@@ -119,7 +229,12 @@ final class Frontend
         if (!$this->p->widgetVisible()) {
             return '';
         }
-        if ($a['doctor'] === '' && $a['specialty'] === '' && in_array($a['entry'], ['', 'doctor_page', 'specialty_page'], true)) {
+        if ($a['entry'] !== 'header') {
+            $this->ctaShown = true; // ручна кнопка/віджет: автоматична над формою вже не потрібна
+        }
+        if ($a['entry'] === 'form_auto') {
+            // автоматична кнопка: розділ уже визначено; порожній = усі лікарі
+        } elseif ($a['doctor'] === '' && $a['specialty'] === '' && in_array($a['entry'], ['', 'doctor_page', 'specialty_page'], true)) {
             // Один шорткод для шаблонів: на сторінці лікаря веде до цього лікаря,
             // на сторінці розділу (/departments/...) до цього розділу. У шапці (entry="header") не визначаємо.
             $a['doctor'] = $this->doctorForCurrentPage();

@@ -31,6 +31,11 @@ final class Installer
     {
         global $wpdb;
         Options::syncSeed();
+        if (get_option('bpmb_plugin_version') !== BPMB_VERSION) {
+            // Нова версія плагіна може змінювати HTML сторінок (кнопки), тож скидаємо кеш сторінок один раз.
+            update_option('bpmb_plugin_version', BPMB_VERSION, true);
+            Plugin::instance()->purgePageCache();
+        }
         if (get_option(Options::DB_VERSION) === Schema::VERSION) {
             return;
         }

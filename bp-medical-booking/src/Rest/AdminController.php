@@ -435,7 +435,7 @@ final class AdminController
                 Options::set(Options::SETTINGS, array_replace($before, $clean));
                 // Ці налаштування змінюють HTML сторінок (кнопки, віджет), тож кеш сторінок треба скинути,
                 // інакше відвідувачі бачитимуть стару версію (наприклад, без кнопки після вимкнення тестового режиму).
-                foreach (['test_mode', 'booking_page_enabled', 'booking_page_slug', 'button_mode', 'load_globally', 'intercept_popup_id', 'gtm_id', 'logo_url'] as $k) {
+                foreach (['test_mode', 'booking_page_enabled', 'booking_page_slug', 'button_mode', 'load_globally', 'intercept_popup_id', 'gtm_id', 'logo_url', 'auto_cta_forms', 'auto_cta_label'] as $k) {
                     if (array_key_exists($k, $clean) && ($before[$k] ?? null) !== $clean[$k]) {
                         $purged = $this->p->purgePageCache();
                         break;

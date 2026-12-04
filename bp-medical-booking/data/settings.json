@@ -21,6 +21,8 @@
   "cancel_mode": "mark",
   "telegram_chat_id": "",
   "telegram_admin_ids": "",
+  "auto_cta_forms": true,
+  "auto_cta_label": "Записатись онлайн",
   "notify_emails": [],
   "retention_days": 365,
   "rate_limit_per_hour": 5,

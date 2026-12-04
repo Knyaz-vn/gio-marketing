@@ -575,6 +575,8 @@
           row('Кнопки «Записатися» на сайті', sel('button_mode', [['page', 'ведуть на сторінку запису /zapys/'], ['modal', 'відкривають вікно запису поверх сторінки']]), 'Стосується кнопок з класом bp-booking-open і старого попапу Popup Maker.'),
           row('GTM на сторінці запису', txt('gtm_id', 'small-text'), 'Тема на сторінці запису не підключається, тому GTM вставляється окремо. Порожньо = без GTM.'),
           row('Логотип (URL)', txt('logo_url', 'large-text'), 'Порожньо = логотип теми сайту.'),
+          row('Кнопка над формами', h('label', null, [chk('auto_cta_forms'), ' автоматично додавати кнопку онлайн-запису над формою «Залишіть номер» у сторінках і статтях (не в попапах; там, де вже є шорткод [bp_booking], не дублюється). Розділ визначається за адресою або заголовком статті.'])),
+          row('Текст кнопки над формами', txt('auto_cta_label')),
           row('Підключати на всіх сторінках', h('label', null, [chk('load_globally'), ' модалка для .bp-booking-open і збереження UTM/click id на 90 днів'])),
           row('Перехоплювати Popup Maker ID', txt('intercept_popup_id', 'small-text'), 'Порожньо (рекомендовано) = попап і форми працюють як раніше. Якщо вказати ID, кнопки #popmake-N вестимуть на запис.'),
           row('Зберігати SHA-256 телефону', h('label', null, [chk('store_phone_hash'), ' для Enhanced Conversions for Leads'])),
@@ -591,9 +593,9 @@
         e.preventDefault();
         var out = { settings: {} };
         ['slot_step_min', 'min_lead_minutes', 'booking_horizon_days', 'hold_minutes', 'rate_limit_per_hour', 'retention_days'].forEach(function (k) { out.settings[k] = +f[k].value; });
-        ['calendar_mode', 'match_mode', 'online_color_id', 'cancel_mode', 'telegram_chat_id', 'telegram_admin_ids', 'turnstile_site_key', 'privacy_url', 'callback_phone', 'intercept_popup_id', 'ads_conversion_name', 'sms_sender', 'sms_confirm_template', 'booking_page_slug', 'button_mode', 'gtm_id', 'logo_url'].forEach(function (k) { out.settings[k] = f[k].value; });
+        ['calendar_mode', 'match_mode', 'online_color_id', 'cancel_mode', 'telegram_chat_id', 'telegram_admin_ids', 'turnstile_site_key', 'privacy_url', 'callback_phone', 'intercept_popup_id', 'ads_conversion_name', 'sms_sender', 'sms_confirm_template', 'auto_cta_label', 'booking_page_slug', 'button_mode', 'gtm_id', 'logo_url'].forEach(function (k) { out.settings[k] = f[k].value; });
         ['notify_emails', 'holidays', 'cors_origins'].forEach(function (k) { out.settings[k] = f[k].value; });
-        ['test_mode', 'booking_page_enabled', 'load_globally', 'store_phone_hash', 'sms_enabled'].forEach(function (k) { out.settings[k] = f[k].checked; });
+        ['test_mode', 'booking_page_enabled', 'load_globally', 'store_phone_hash', 'sms_enabled', 'auto_cta_forms'].forEach(function (k) { out.settings[k] = f[k].checked; });
         out.settings.calendars = Array.prototype.map.call(calBody.children, function (tr) {
           var i = tr.querySelectorAll('input, select');
           return { id: i[0].value.trim(), name: i[1].value.trim(), location_id: i[2].value || null };
