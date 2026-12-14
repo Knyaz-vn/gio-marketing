@@ -51,6 +51,8 @@
 .bpb-badge { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px 12px; background: var(--bpb-off); border-radius: 10px; }
 .bpb-badge-service { flex-basis: 100%; font-size: .92rem; color: var(--bpb-muted); }
 .bpb-input { width: 100%; padding: 11px 14px; min-height: 48px; border: 2px solid var(--bpb-field); border-radius: 10px; background: #fff; }
+input[type="date"].bpb-input { -webkit-appearance: none; appearance: none; display: block; min-width: 0; max-width: 100%; box-sizing: border-box; text-align: left; }
+input[type="date"].bpb-input::-webkit-date-and-time-value { text-align: left; }
 .bpb-input:focus { border-color: var(--bpb-accent); outline: none; }
 .bpb-input[aria-invalid="true"] { border-color: var(--bpb-err); }
 textarea.bpb-input { min-height: 72px; resize: vertical; }

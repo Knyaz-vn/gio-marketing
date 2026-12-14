@@ -1147,7 +1147,7 @@
     var date = h('input', { id: dId, class: 'bpb-input', type: 'date', min: this.sched.today, max: this.sched.last_date });
     date.addEventListener('change', function () {
       self.f.date = date.value;
-      for (var id in self.ui) { self.ui[id].day = null; self.ui[id].offset = null; }
+      for (var id in self.ui) { self.ui[id].day = null; self.ui[id].offset = null; self.ui[id].browsing = false; }
       self.renderList();
     });
     var range = this.sched.today.slice(8, 10) + '.' + this.sched.today.slice(5, 7) + ' – ' + this.sched.last_date.slice(8, 10) + '.' + this.sched.last_date.slice(5, 7);
@@ -1256,7 +1256,7 @@
       }));
       svc.addEventListener('change', function () {
         self.touch(d);
-        ui.service = svc.value; ui.day = null; ui.offset = null;
+        ui.service = svc.value; ui.day = null; ui.offset = null; ui.browsing = false;
         self.loadDoctorService(d.id, svc.value).then(function () { self.renderList(); });
       });
       info.querySelector('.bpl-doc-info').appendChild(h('label', { class: 'bpb-sr', for: sid }, ['Послуга']));
@@ -1279,11 +1279,27 @@
     }
     var perView = Math.max(3, Math.min(5, Math.floor(((this.list.clientWidth || 600) > 760 ? (this.list.clientWidth - 330) : (this.list.clientWidth - 70)) / 86)));
     var idx = dates.indexOf(ui.day);
-    if (ui.offset == null || idx < ui.offset || idx >= ui.offset + perView) ui.offset = Math.max(0, Math.min(idx, dates.length - perView));
+    var maxOffset = Math.max(0, dates.length - perView);
+    // Стрілки гортають дні незалежно від вибраного дня; до вибраного дня повертаємось лише після вибору дня / послуги / фільтра.
+    if (ui.offset == null || (!ui.browsing && (idx < ui.offset || idx >= ui.offset + perView))) ui.offset = Math.max(0, Math.min(idx, maxOffset));
+    ui.offset = Math.max(0, Math.min(ui.offset, maxOffset));
     var shown = dates.slice(ui.offset, ui.offset + perView);
+    // Стрілки: показуємо наступні/попередні дні й одразу вибираємо в них перший день з вільним часом.
+    // Якщо вільних днів там немає, вибраний день лишається, а смужка днів просто прокручується.
+    function page(offset) {
+      self.touch(d);
+      ui.offset = offset;
+      var hit = dates.slice(offset, offset + perView).filter(function (x) {
+        var c = 0, b = days[x] || {};
+        for (var k in b) c += b[k].length;
+        return c > 0;
+      })[0];
+      if (hit) { ui.day = hit; ui.more = false; ui.browsing = false; } else { ui.browsing = true; }
+      self.rerenderCard(d, el);
+    }
 
     var tabs = h('div', { class: 'bpl-tabs', role: 'group', 'aria-label': 'Дні прийому' });
-    tabs.appendChild(h('button', { type: 'button', class: 'bpl-arrow', 'aria-label': 'Попередні дні', disabled: ui.offset <= 0 ? true : null, onclick: function () { ui.offset = Math.max(0, ui.offset - 1); self.rerenderCard(d, el); } }, ['‹']));
+    tabs.appendChild(h('button', { type: 'button', class: 'bpl-arrow', 'aria-label': 'Попередні дні', disabled: ui.offset <= 0 ? true : null, onclick: function () { page(Math.max(0, ui.offset - perView)); } }, ['‹']));
     var work = sd.work_days || null; // null: стара відповідь API без графіка, вважаємо робочими всі дні
     shown.forEach(function (date) {
       var n = 0;
@@ -1299,10 +1315,10 @@
         class: 'bpl-tab' + (date === ui.day ? ' bpl-tab-on' : '') + (n ? ' bpl-tab-free' : off ? ' bpl-tab-off bpl-tab-nowork' : ' bpl-tab-off bpl-tab-full'),
         'aria-disabled': n ? null : 'true', title: tip, 'aria-pressed': date === ui.day ? 'true' : 'false',
         'aria-label': humanDateLong(date) + (n ? ', ' + n + ' ' + plural(n, 'вільний час', 'вільні часи', 'вільних часів') : ', ' + tip.toLowerCase()),
-        onclick: function () { if (!n) return; self.touch(d); ui.day = date; ui.more = false; self.rerenderCard(d, el); }
+        onclick: function () { if (!n) return; self.touch(d); ui.day = date; ui.more = false; ui.browsing = false; self.rerenderCard(d, el); }
       }, [h('span', { class: 'bpl-tab-d' }, [label]), h('span', { class: 'bpl-tab-n' }, [note])]));
     });
-    tabs.appendChild(h('button', { type: 'button', class: 'bpl-arrow', 'aria-label': 'Наступні дні', disabled: ui.offset + perView >= dates.length ? true : null, onclick: function () { ui.offset = Math.min(dates.length - perView, ui.offset + 1); self.rerenderCard(d, el); } }, ['›']));
+    tabs.appendChild(h('button', { type: 'button', class: 'bpl-arrow', 'aria-label': 'Наступні дні', disabled: ui.offset >= maxOffset ? true : null, onclick: function () { page(Math.min(maxOffset, ui.offset + perView)); } }, ['›']));
     side.appendChild(tabs);
 
     if (this.f.date && ui.day !== this.f.date) {
